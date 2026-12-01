@@ -1,0 +1,2189 @@
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>চাপা স্যার (Chapa Sir)</title>
+    <style>
+        /* Clean full-bleed viewport reset with zero external dependencies */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #071610;
+            font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: #f4f7f5;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 1;
+        }
+
+        .arcade-vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            background: radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.46) 100%);
+        }
+
+        /* Minimal HUD: Score + Sound toggle + optional non-blocking Python viewer button */
+        .hud {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .hud-pill {
+            background: #0b2117;
+            border: 1.5px solid rgba(253, 224, 71, 0.5);
+            border-radius: 12px;
+            padding: 5px 12px;
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+        }
+
+        .hud-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: #b7d7c8;
+        }
+
+        .hud-value {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 15px;
+            font-weight: 700;
+            color: #fde047;
+        }
+
+        .hud-btn {
+            pointer-events: auto;
+            height: 34px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(253, 224, 71, 0.5);
+            background: #0b2117;
+            color: #f4f7f5;
+            font-size: 14px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+            transition: transform 0.12s ease, background-color 0.15s ease;
+        }
+
+        .hud-icon-btn {
+            width: 34px;
+        }
+
+        .hud-btn:hover {
+            background: #143b29;
+        }
+
+        .hud-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Start and Game Over overlays over live rendered canvas */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            background: rgba(5, 16, 11, 0.66);
+            transition: opacity 0.2s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .overlay-title {
+            font-size: clamp(2.4rem, 7vw, 3.7rem);
+            font-weight: 800;
+            color: #fde047;
+            text-shadow: 0 4px 18px rgba(0, 0, 0, 0.78);
+            margin-bottom: 8px;
+        }
+
+        .overlay-sub {
+            font-size: clamp(1.02rem, 2.8vw, 1.2rem);
+            font-weight: 600;
+            color: #e2f4ea;
+            max-width: 460px;
+            margin-bottom: 22px;
+            line-height: 1.45;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+        }
+
+        .roast-box {
+            max-width: 480px;
+            background: linear-gradient(180deg, #fef9c3 0%, #fde047 100%);
+            color: #16231c;
+            border: 2.5px solid #ef4444;
+            border-radius: 16px;
+            padding: 12px 18px;
+            font-size: clamp(1rem, 2.9vw, 1.22rem);
+            font-weight: 800;
+            line-height: 1.4;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
+            margin-bottom: 14px;
+        }
+
+        .stats-line {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: #fde047;
+            margin-bottom: 6px;
+        }
+
+        .map-reached-line {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #b7d7c8;
+            margin-bottom: 20px;
+        }
+
+        .cta-btn {
+            border: 2px solid #fef08a;
+            border-radius: 999px;
+            padding: 12px 34px;
+            background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+            color: #0b1b14;
+            font-family: inherit;
+            font-size: 1.15rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(234, 179, 8, 0.42);
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        .cta-btn:hover {
+            transform: translateY(-1px) scale(1.02);
+            box-shadow: 0 10px 28px rgba(253, 224, 71, 0.52);
+        }
+
+        .cta-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <!-- Full-bleed live arcade canvas -->
+    <canvas id="gameCanvas"></canvas>
+    <div class="arcade-vignette"></div>
+
+    <!-- Minimal top HUD: Score + Sound toggle only -->
+    <header class="hud">
+        <div class="hud-pill">
+            <span class="hud-label">স্কোর</span>
+            <span id="scoreValue" class="hud-value">0</span>
+        </div>
+        <button id="muteBtn" class="hud-btn hud-icon-btn" type="button" aria-label="সাউন্ড চালু বা বন্ধ করুন" title="সাউন্ড চালু/বন্ধ">🔊</button>
+    </header>
+
+    <!-- Start Overlay -->
+    <section id="startOverlay" class="overlay">
+        <h1 class="overlay-title">চাপা স্যার</h1>
+        <p class="overlay-sub">ব্রেইন আর মাথা খেয়ে পোর্টাল পার হও!</p>
+        <button id="startBtn" class="cta-btn" type="button">শুরু করুন</button>
+    </section>
+
+    <!-- Roasting Game Over Overlay -->
+    <section id="gameOverOverlay" class="overlay hidden">
+        <h2 class="overlay-title">খেলা শেষ</h2>
+        <div id="roastBox" class="roast-box">বোকাচোদা স্যার! খেলতে পারস না তো খেলতে আইছস কেন?</div>
+        <div id="finalScoreDisplay" class="stats-line">স্কোর: 0</div>
+        <div id="mapReachedDisplay" class="map-reached-line">ম্যাপ: প্রথম ম্যাপ • শান্ত আঙিনা</div>
+        <button id="restartBtn" class="cta-btn" type="button">আবার খেলুন</button>
+    </section>
+
+    <script>
+        'use strict';
+
+        // ==========================================
+        // 1. CONSTANTS & GAME CONFIGURATION
+        // ==========================================
+        const BRAIN_POINTS = 20;
+        const BONUS_HEAD_POINTS = 50;
+        const PORTAL_MAP2_SCORE = 500;
+        const PORTAL_MAP3_SCORE = 1000;
+
+        const MAP_CONFIG = {
+            1: {
+                name: 'প্রথম ম্যাপ • শান্ত আঙিনা',
+                portalLabel: 'পোর্টাল → ম্যাপ ২',
+                bannerLabel: 'ম্যাপ ২ • বাধা ও পোর্টাল!'
+            },
+            2: {
+                name: 'দ্বিতীয় ম্যাপ • বাধা ও পোর্টাল',
+                portalLabel: 'পোর্টাল → ম্যাপ ৩',
+                bannerLabel: 'ম্যাপ ৩ • চূড়ান্ত চ্যালেঞ্জ!'
+            },
+            3: {
+                name: 'তৃতীয় ম্যাপ • চূড়ান্ত চ্যালেঞ্জ',
+                portalLabel: '',
+                bannerLabel: 'চূড়ান্ত চ্যালেঞ্জ!'
+            }
+        };
+
+        // Comic pop-up dialogues rendered in the top-right background layer on bonus head pickup
+        const VIRAL_DIALOGUES = [
+            'নীল কাঁটা মাইরা বাঘ মাইরা ফেলছি!',
+            'আমি তোকে বাঁচাইছি!',
+            'তোরে স্যার কনে বানাইছে?',
+            'তোর যোগ্যতাই নাই স্টুডেন্ট হওয়ার।',
+            'লে মাদারি!',
+            'ডাইলগ কম, কাম বেশি!',
+            'কথা কম, কাজ বেশি!',
+            'মাল কি জিনিস, দেখাইতাছি!',
+            'খেলার নাম ডিসকভারি!',
+            'ব্যাপার না, সামলাইয়া নিমু!'
+        ];
+
+        // Humorous Bengali roasting banter on Game Over
+        const ROAST_LINES = {
+            bomb: [
+                'বোকাচোদা স্যার! খেলতে পারস না তো খেলতে আইছস কেন?',
+                'বোম কি লাড্ডু নাকি যে গিলে ফেললি? খেলতে পারস না তো খেলতে আইছস কেন?',
+                'চাপা মারতে মারতে নিজেই ব্লাস্ট খাইয়া গেলি—খেলতে পারস না তো খেলতে আইছস কেন?'
+            ],
+            wall: [
+                'বোকাচোদা স্যার! খেলতে পারস না তো খেলতে আইছস কেন?',
+                'দেয়াল কি তোর বাপের জমি যে সোজা ঢুইকা গেলি? খেলতে পারস না তো খেলতে আইছস কেন?',
+                'চোখ থাকতে অন্ধ! সামনের দেয়ালটাও দেখল না হুজুর!'
+            ],
+            body: [
+                'বোকাচোদা স্যার! খেলতে পারস না তো খেলতে আইছস কেন?',
+                'নিজের লেজেই নিজে পেঁচায়া পড়ল—হুজুরের চাপা শেষ!',
+                'নিজের শরীরই চিনল না! খেলতে পারস না তো খেলতে আইছস কেন?'
+            ],
+            obstacle: [
+                'বোকাচোদা স্যার! খেলতে পারস না তো খেলতে আইছস কেন?',
+                'বাধা টপকানোর যোগ্যতাই নাই, খালি বড় বড় চাপা!',
+                'সামনে বাধা দেইখাও চাপা মেরে সোজা ঢুইকা গেল—খেলতে পারস না তো খেলতে আইছস কেন?'
+            ]
+        };
+
+        // ==========================================
+        // 2. DOM REFERENCES & STATE VARIABLES
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('scoreValue');
+        const muteBtn = document.getElementById('muteBtn');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const startOverlay = document.getElementById('startOverlay');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const roastBox = document.getElementById('roastBox');
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const mapReachedDisplay = document.getElementById('mapReachedDisplay');
+
+        const gameState = {
+            status: 'START', // 'START' | 'PLAYING' | 'GAMEOVER'
+            score: 0,
+            brainsEaten: 0,
+            mapLevel: 1,
+            time: 0,
+            lastFrameTime: 0,
+            rafId: null,
+            shakeTime: 0,
+            shakeIntensity: 8,
+            collisionGrace: 0,
+            lastRoastIndex: -1,
+            width: window.innerWidth,
+            height: window.innerHeight
+        };
+
+        let portal = null;
+        let portalTriggeredMap = 0;
+        let obstacles = [];
+        let bombs = [];
+        let bombSpawnTimer = 3.2;
+        let shockwaves = [];
+        let brainFood = null;
+        let bonusHead = null;
+        let particles = [];
+        let floatingTexts = [];
+        let ambientMotes = [];
+
+        const dialogueState = {
+            text: '',
+            timer: 0,
+            duration: 3.8,
+            popAge: 0,
+            tilt: -0.022,
+            lastIndex: -1
+        };
+
+        const mapBannerState = {
+            text: '',
+            timer: 0,
+            duration: 1.85
+        };
+
+        const chapaSir = {
+            x: window.innerWidth * 0.24,
+            y: window.innerHeight * 0.5,
+            angle: 0,
+            angularVel: 0,
+            speed: 225,
+            baseRadius: 15,
+            headRadius: 18.5,
+            targetLength: 108,
+            spacing: 8.5,
+            path: [],
+            segments: []
+        };
+
+        // Persistent bottom-right virtual joystick
+        const joystick = {
+            active: false,
+            pointerId: null,
+            baseRadius: 46,
+            knobRadius: 18,
+            maxPull: 30,
+            centerX: window.innerWidth - 78,
+            centerY: window.innerHeight - 78,
+            knobX: window.innerWidth - 78,
+            knobY: window.innerHeight - 78,
+            dx: 0,
+            dy: 0,
+            hasInput: false
+        };
+
+        const keysPressed = Object.create(null);
+
+        // ==========================================
+        // 3. SAFE WEB AUDIO API SOUND EFFECTS
+        // ==========================================
+        const soundEngine = {
+            ctx: null,
+            muted: false,
+
+            ensureContext() {
+                if (this.muted) return null;
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                    return this.ctx;
+                } catch (_) {
+                    return null;
+                }
+            },
+
+            playTone(startFreq, endFreq, duration, waveType, peakGain, delaySec) {
+                if (this.muted) return;
+                const audioCtx = this.ensureContext();
+                if (!audioCtx) return;
+
+                try {
+                    const startAt = audioCtx.currentTime + (delaySec || 0);
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = waveType || 'triangle';
+                    osc.frequency.setValueAtTime(startFreq, startAt);
+                    if (endFreq && endFreq !== startFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(38, endFreq), startAt + duration);
+                    }
+
+                    gain.gain.setValueAtTime(0.0001, startAt);
+                    gain.gain.linearRampToValueAtTime(peakGain || 0.08, startAt + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(startAt);
+                    osc.stop(startAt + duration + 0.02);
+                } catch (_) {
+                    // Graceful fallback when Web Audio is restricted
+                }
+            },
+
+            playNoiseBurst(duration, peakGain) {
+                if (this.muted) return;
+                const audioCtx = this.ensureContext();
+                if (!audioCtx) return;
+
+                try {
+                    const count = Math.max(1, Math.floor(audioCtx.sampleRate * duration));
+                    const buffer = audioCtx.createBuffer(1, count, audioCtx.sampleRate);
+                    const channel = buffer.getChannelData(0);
+                    for (let i = 0; i < count; i++) {
+                        channel[i] = (Math.random() * 2 - 1) * Math.exp(-i / (count * 0.34));
+                    }
+
+                    const source = audioCtx.createBufferSource();
+                    source.buffer = buffer;
+
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(720, audioCtx.currentTime);
+                    filter.frequency.exponentialRampToValueAtTime(90, audioCtx.currentTime + duration);
+
+                    const gain = audioCtx.createGain();
+                    gain.gain.setValueAtTime(peakGain || 0.16, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+                    source.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    source.start();
+                    source.stop(audioCtx.currentTime + duration);
+                } catch (_) {
+                    // Graceful fallback when Web Audio is restricted
+                }
+            },
+
+            playEatBrain() {
+                this.playTone(500, 760, 0.11, 'triangle', 0.08, 0);
+            },
+
+            playBonusHead(phrase) {
+                const pitchOffset = ((phrase || '').length % 5) * 40;
+                this.playTone(430 + pitchOffset, 620 + pitchOffset, 0.13, 'sawtooth', 0.06, 0);
+                this.playTone(560 + pitchOffset, 820 + pitchOffset, 0.15, 'triangle', 0.075, 0.075);
+            },
+
+            playPortal() {
+                this.playTone(290, 620, 0.22, 'sine', 0.09, 0);
+                this.playTone(460, 920, 0.24, 'triangle', 0.08, 0.09);
+            },
+
+            playBoom() {
+                this.playNoiseBurst(0.45, 0.2);
+                this.playTone(160, 40, 0.4, 'sawtooth', 0.14, 0);
+                this.playTone(95, 36, 0.46, 'sine', 0.15, 0.03);
+            },
+
+            playGameOver() {
+                this.playTone(250, 108, 0.28, 'sawtooth', 0.09, 0);
+                this.playTone(165, 72, 0.34, 'triangle', 0.08, 0.12);
+            }
+        };
+
+        function updateMuteButton() {
+            muteBtn.textContent = soundEngine.muted ? '🔇' : '🔊';
+        }
+
+        // ==========================================
+        // 4. JOYSTICK, MAP OBSTACLES & ITEM SPAWNING
+        // ==========================================
+        function updateJoystickPosition() {
+            const margin = Math.max(66, Math.min(82, Math.round(Math.min(gameState.width, gameState.height) * 0.12)));
+            joystick.centerX = gameState.width - margin;
+            joystick.centerY = gameState.height - margin;
+            if (!joystick.active) {
+                joystick.knobX = joystick.centerX;
+                joystick.knobY = joystick.centerY;
+                joystick.dx = 0;
+                joystick.dy = 0;
+                joystick.hasInput = false;
+            }
+        }
+
+        function resetJoystick() {
+            joystick.active = false;
+            joystick.pointerId = null;
+            joystick.knobX = joystick.centerX;
+            joystick.knobY = joystick.centerY;
+            joystick.dx = 0;
+            joystick.dy = 0;
+            joystick.hasInput = false;
+        }
+
+        function circleHitsRect(cx, cy, cr, rx, ry, rw, rh) {
+            const closestX = Math.max(rx, Math.min(cx, rx + rw));
+            const closestY = Math.max(ry, Math.min(cy, ry + rh));
+            const dx = cx - closestX;
+            const dy = cy - closestY;
+            return (dx * dx + dy * dy) < (cr * cr);
+        }
+
+        // Keep food & bombs clear of the bottom-right joystick zone
+        function keepClearOfJoystick(item, extraPad) {
+            if (!item) return;
+            const minDist = joystick.baseRadius + item.radius + (extraPad || 24);
+            const dx = item.x - joystick.centerX;
+            const dy = item.y - joystick.centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < minDist) {
+                const angle = dist > 0.001 ? Math.atan2(dy, dx) : -Math.PI * 0.75;
+                const edgePad = 46;
+                item.x = Math.max(edgePad, Math.min(gameState.width - edgePad, joystick.centerX + Math.cos(angle) * minDist));
+                item.y = Math.max(edgePad + 38, Math.min(gameState.height - edgePad, joystick.centerY + Math.sin(angle) * minDist));
+            }
+        }
+
+        // Map 1 stays completely plain (no obstacles, no moving hazards, no bombs).
+        // Maps 2 and 3 add static obstacles and moving patrol hazards.
+        function buildMapObstacles(level) {
+            obstacles = [];
+            if (level <= 1) return;
+
+            const w = gameState.width;
+            const h = gameState.height;
+            const spawnX = w * 0.24;
+            const spawnY = h * 0.5;
+            const portalX = w - 54;
+            const portalY = h * 0.5;
+
+            const candidates = [];
+
+            if (level === 2) {
+                candidates.push({
+                    kind: 'barricade',
+                    x: w * 0.40 - 46,
+                    y: h * 0.25 - 10,
+                    w: 92,
+                    h: 20,
+                    baseX: w * 0.40 - 46,
+                    baseY: h * 0.25 - 10,
+                    moveAmpX: 0,
+                    moveAmpY: 0,
+                    moveSpeed: 0,
+                    phase: 0
+                });
+                candidates.push({
+                    kind: 'barricade',
+                    x: w * 0.40 - 46,
+                    y: h * 0.74 - 10,
+                    w: 92,
+                    h: 20,
+                    baseX: w * 0.40 - 46,
+                    baseY: h * 0.74 - 10,
+                    moveAmpX: 0,
+                    moveAmpY: 0,
+                    moveSpeed: 0,
+                    phase: 0
+                });
+                candidates.push({
+                    kind: 'patrol',
+                    x: w * 0.62 - 18,
+                    y: h * 0.50 - 18,
+                    w: 36,
+                    h: 36,
+                    baseX: w * 0.62 - 18,
+                    baseY: h * 0.50 - 18,
+                    moveAmpX: 0,
+                    moveAmpY: Math.min(70, h * 0.14),
+                    moveSpeed: 1.75,
+                    phase: 0.3
+                });
+            } else {
+                candidates.push({
+                    kind: 'spiked',
+                    x: w * 0.36 - 18,
+                    y: h * 0.26 - 18,
+                    w: 36,
+                    h: 36,
+                    baseX: w * 0.36 - 18,
+                    baseY: h * 0.26 - 18,
+                    moveAmpX: 0,
+                    moveAmpY: 0,
+                    moveSpeed: 0,
+                    phase: 0
+                });
+                candidates.push({
+                    kind: 'spiked',
+                    x: w * 0.36 - 18,
+                    y: h * 0.74 - 18,
+                    w: 36,
+                    h: 36,
+                    baseX: w * 0.36 - 18,
+                    baseY: h * 0.74 - 18,
+                    moveAmpX: 0,
+                    moveAmpY: 0,
+                    moveSpeed: 0,
+                    phase: 0
+                });
+                candidates.push({
+                    kind: 'patrol',
+                    x: w * 0.54 - 18,
+                    y: h * 0.33 - 18,
+                    w: 36,
+                    h: 36,
+                    baseX: w * 0.54 - 18,
+                    baseY: h * 0.33 - 18,
+                    moveAmpX: 0,
+                    moveAmpY: Math.min(64, h * 0.12),
+                    moveSpeed: 2.1,
+                    phase: 0
+                });
+                candidates.push({
+                    kind: 'patrol',
+                    x: w * 0.54 - 18,
+                    y: h * 0.68 - 18,
+                    w: 36,
+                    h: 36,
+                    baseX: w * 0.54 - 18,
+                    baseY: h * 0.68 - 18,
+                    moveAmpX: 0,
+                    moveAmpY: Math.min(64, h * 0.12),
+                    moveSpeed: 2.1,
+                    phase: Math.PI
+                });
+                candidates.push({
+                    kind: 'barricade',
+                    x: w * 0.70 - 42,
+                    y: h * 0.50 - 10,
+                    w: 84,
+                    h: 20,
+                    baseX: w * 0.70 - 42,
+                    baseY: h * 0.50 - 10,
+                    moveAmpX: 0,
+                    moveAmpY: 0,
+                    moveSpeed: 0,
+                    phase: 0
+                });
+            }
+
+            for (let i = 0; i < candidates.length; i++) {
+                const item = candidates[i];
+                const cx = item.baseX + item.w * 0.5;
+                const cy = item.baseY + item.h * 0.5;
+                if (Math.hypot(cx - spawnX, cy - spawnY) < 120) continue;
+                if (Math.hypot(cx - portalX, cy - portalY) < 120) continue;
+                if (circleHitsRect(joystick.centerX, joystick.centerY, joystick.baseRadius + 44, item.baseX, item.baseY, item.w, item.h)) continue;
+                if (item.baseX < 210 && item.baseY < 86) continue;
+                obstacles.push(item);
+            }
+        }
+
+        function updateMovingObstacles() {
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                if (obs.moveAmpX > 0 || obs.moveAmpY > 0) {
+                    const wave = Math.sin(gameState.time * obs.moveSpeed + obs.phase);
+                    obs.x = obs.baseX + wave * obs.moveAmpX;
+                    obs.y = obs.baseY + wave * obs.moveAmpY;
+                }
+            }
+        }
+
+        function positionPortalForMap(level) {
+            const label = (MAP_CONFIG[level] && MAP_CONFIG[level].portalLabel) || '';
+            if (!label) {
+                portal = null;
+                return;
+            }
+            portal = {
+                x: gameState.width - 54,
+                y: gameState.height * 0.5,
+                radius: 30,
+                pulse: portal ? portal.pulse : 0,
+                label
+            };
+        }
+
+        function unlockPortalIfReady() {
+            if (gameState.mapLevel === 1 && gameState.score >= PORTAL_MAP2_SCORE && portalTriggeredMap < 1) {
+                portalTriggeredMap = 1;
+                positionPortalForMap(1);
+                soundEngine.playPortal();
+                addFloatingText(gameState.width * 0.5, gameState.height * 0.34, 'পোর্টাল খুলেছে!', '#38bdf8');
+            } else if (gameState.mapLevel === 2 && gameState.score >= PORTAL_MAP3_SCORE && portalTriggeredMap < 2) {
+                portalTriggeredMap = 2;
+                positionPortalForMap(2);
+                soundEngine.playPortal();
+                addFloatingText(gameState.width * 0.5, gameState.height * 0.34, 'ম্যাপ ৩-এর পোর্টাল খুলেছে!', '#38bdf8');
+            }
+        }
+
+        function isSpotSafe(x, y, radius, checkOtherItems) {
+            const pad = 42;
+            if (x < pad || x > gameState.width - pad || y < pad + 36 || y > gameState.height - pad) {
+                return false;
+            }
+            if (Math.hypot(x - joystick.centerX, y - joystick.centerY) < joystick.baseRadius + radius + 24) {
+                return false;
+            }
+            if (Math.hypot(x - chapaSir.x, y - chapaSir.y) < radius + 78) {
+                return false;
+            }
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                if (circleHitsRect(x, y, radius + 18, obs.x, obs.y, obs.w, obs.h)) {
+                    return false;
+                }
+            }
+            if (portal && Math.hypot(x - portal.x, y - portal.y) < portal.radius + radius + 28) {
+                return false;
+            }
+            for (let i = 0; i < bombs.length; i++) {
+                const b = bombs[i];
+                if (Math.hypot(x - b.x, y - b.y) < b.radius + radius + 34) {
+                    return false;
+                }
+            }
+            if (checkOtherItems) {
+                if (brainFood && Math.hypot(x - brainFood.x, y - brainFood.y) < brainFood.radius + radius + 30) {
+                    return false;
+                }
+                if (bonusHead && Math.hypot(x - bonusHead.x, y - bonusHead.y) < bonusHead.radius + radius + 30) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function findSafeSpot(radius, checkOtherItems) {
+            for (let attempt = 0; attempt < 55; attempt++) {
+                const x = 48 + Math.random() * Math.max(80, gameState.width - 96);
+                const y = 80 + Math.random() * Math.max(80, gameState.height - 128);
+                if (isSpotSafe(x, y, radius, checkOtherItems)) {
+                    return { x, y };
+                }
+            }
+            const fallback = {
+                x: Math.min(gameState.width - 105, Math.max(100, gameState.width * 0.52)),
+                y: Math.min(gameState.height - 105, Math.max(100, gameState.height * 0.45))
+            };
+            keepClearOfJoystick({ x: fallback.x, y: fallback.y, radius }, 24);
+            return fallback;
+        }
+
+        function spawnBomb() {
+            if (gameState.mapLevel <= 1) return;
+            const maxBombs = gameState.mapLevel === 2 ? 3 : 4;
+            if (bombs.length >= maxBombs) return;
+
+            const radius = 16;
+            const pos = findSafeSpot(radius, true);
+            const bomb = {
+                x: pos.x,
+                y: pos.y,
+                radius,
+                life: 9.0,
+                maxLife: 9.0,
+                pulse: Math.random() * Math.PI * 2
+            };
+            keepClearOfJoystick(bomb, 24);
+            bombs.push(bomb);
+        }
+
+        function spawnFood() {
+            const brainRadius = 15;
+            const pos = findSafeSpot(brainRadius, false);
+            brainFood = {
+                x: pos.x,
+                y: pos.y,
+                radius: brainRadius,
+                bobPhase: Math.random() * Math.PI * 2
+            };
+            keepClearOfJoystick(brainFood, 24);
+
+            if (gameState.brainsEaten > 0 && gameState.brainsEaten % 3 === 0) {
+                const headRadius = 17;
+                const bonusPos = findSafeSpot(headRadius, true);
+                bonusHead = {
+                    x: bonusPos.x,
+                    y: bonusPos.y,
+                    radius: headRadius,
+                    life: 10.5,
+                    maxLife: 10.5,
+                    bobPhase: Math.random() * Math.PI * 2
+                };
+                keepClearOfJoystick(bonusHead, 24);
+            }
+        }
+
+        function initAmbientMotes() {
+            ambientMotes = [];
+            const count = Math.max(14, Math.min(26, Math.floor((gameState.width * gameState.height) / 42000)));
+            for (let i = 0; i < count; i++) {
+                ambientMotes.push({
+                    x: Math.random() * gameState.width,
+                    y: Math.random() * gameState.height,
+                    r: 1.4 + Math.random() * 2.1,
+                    vx: -7 + Math.random() * 14,
+                    vy: -6 + Math.random() * 12,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function resetSnake() {
+            const startX = gameState.width * 0.24;
+            const startY = gameState.height * 0.5;
+            chapaSir.x = startX;
+            chapaSir.y = startY;
+            chapaSir.angle = 0;
+            chapaSir.angularVel = 0;
+            chapaSir.targetLength = 108;
+            chapaSir.path = [];
+            chapaSir.segments = [];
+
+            const steps = 36;
+            for (let i = 0; i <= steps; i++) {
+                chapaSir.path.push({ x: startX - i * 4, y: startY });
+            }
+
+            const segCount = Math.max(6, Math.floor(chapaSir.targetLength / chapaSir.spacing));
+            for (let i = 0; i < segCount; i++) {
+                const taper = 1 - (i / Math.max(1, segCount)) * 0.34;
+                chapaSir.segments.push({
+                    x: startX - i * chapaSir.spacing,
+                    y: startY,
+                    radius: chapaSir.baseRadius * taper
+                });
+            }
+        }
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            gameState.width = Math.max(320, window.innerWidth);
+            gameState.height = Math.max(240, window.innerHeight);
+            canvas.width = Math.max(1, Math.floor(gameState.width * dpr));
+            canvas.height = Math.max(1, Math.floor(gameState.height * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            updateJoystickPosition();
+            buildMapObstacles(gameState.mapLevel);
+            if (portal) {
+                positionPortalForMap(gameState.mapLevel);
+            }
+            if (brainFood) {
+                keepClearOfJoystick(brainFood, 24);
+            }
+            if (bonusHead) {
+                keepClearOfJoystick(bonusHead, 24);
+            }
+            for (let i = 0; i < bombs.length; i++) {
+                keepClearOfJoystick(bombs[i], 24);
+            }
+        }
+
+        function addParticles(x, y, colors, count, minSpd, maxSpd) {
+            const lo = minSpd || 55;
+            const hi = maxSpd || 150;
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+                const speed = lo + Math.random() * (hi - lo);
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 3 + Math.random() * 4.2,
+                    color: colors[i % colors.length],
+                    life: 0.5 + Math.random() * 0.35,
+                    maxLife: 0.85
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({
+                x,
+                y,
+                vy: -42,
+                text,
+                color,
+                life: 0.95,
+                maxLife: 0.95
+            });
+        }
+
+        function triggerBoomBlast(x, y) {
+            shockwaves.push({
+                x,
+                y,
+                radius: 14,
+                maxRadius: 132,
+                life: 0.46,
+                maxLife: 0.46
+            });
+            addParticles(x, y, ['#ef4444', '#f97316', '#fde047', '#ffffff', '#94a3b8'], 40, 75, 270);
+            addFloatingText(x, y - 16, 'বুম!', '#fde047');
+        }
+
+        function triggerTopRightDialogue() {
+            let idx = Math.floor(Math.random() * VIRAL_DIALOGUES.length);
+            if (VIRAL_DIALOGUES.length > 1 && idx === dialogueState.lastIndex) {
+                idx = (idx + 1) % VIRAL_DIALOGUES.length;
+            }
+            dialogueState.lastIndex = idx;
+            dialogueState.text = VIRAL_DIALOGUES[idx];
+            dialogueState.timer = dialogueState.duration;
+            dialogueState.popAge = 0;
+            dialogueState.tilt = idx % 2 === 0 ? -0.022 : 0.022;
+            soundEngine.playBonusHead(dialogueState.text);
+        }
+
+        function pickRoast(reason) {
+            const list = ROAST_LINES[reason] || ROAST_LINES.wall;
+            let idx = Math.floor(Math.random() * list.length);
+            if (list.length > 1 && idx === gameState.lastRoastIndex) {
+                idx = (idx + 1) % list.length;
+            }
+            gameState.lastRoastIndex = idx;
+            return list[idx];
+        }
+
+        function syncScoreHud() {
+            scoreEl.textContent = String(gameState.score);
+        }
+
+        function enterNextMap() {
+            const nextLevel = gameState.mapLevel + 1;
+            if (!MAP_CONFIG[nextLevel]) return;
+
+            gameState.mapLevel = nextLevel;
+            gameState.collisionGrace = 0.7;
+            portal = null;
+            bonusHead = null;
+            bombs = [];
+            bombSpawnTimer = nextLevel === 3 ? 2.4 : 3.2;
+
+            mapBannerState.text = MAP_CONFIG[nextLevel].bannerLabel;
+            mapBannerState.timer = mapBannerState.duration;
+
+            soundEngine.playPortal();
+            addParticles(chapaSir.x, chapaSir.y, ['#38bdf8', '#fde047', '#ffffff'], 24);
+            resetSnake();
+            buildMapObstacles(nextLevel);
+            spawnBomb();
+            spawnFood();
+        }
+
+        function triggerGameOver(reason, impactX, impactY) {
+            if (gameState.status === 'GAMEOVER') return;
+            gameState.status = 'GAMEOVER';
+
+            const isBoom = reason === 'bomb';
+            gameState.shakeTime = isBoom ? 0.5 : 0.28;
+            gameState.shakeIntensity = isBoom ? 14 : 7.5;
+
+            resetJoystick();
+
+            if (isBoom) {
+                triggerBoomBlast(
+                    typeof impactX === 'number' ? impactX : chapaSir.x,
+                    typeof impactY === 'number' ? impactY : chapaSir.y
+                );
+                soundEngine.playBoom();
+            } else {
+                soundEngine.playGameOver();
+                addParticles(chapaSir.x, chapaSir.y, ['#4ade80', '#fde047', '#f87171'], 22);
+            }
+
+            const mapInfo = MAP_CONFIG[gameState.mapLevel] || MAP_CONFIG[1];
+            roastBox.textContent = pickRoast(reason);
+            finalScoreDisplay.textContent = `স্কোর: ${gameState.score}`;
+            mapReachedDisplay.textContent = `ম্যাপ: ${mapInfo.name}`;
+            gameOverOverlay.classList.remove('hidden');
+        }
+
+        function startGame() {
+            soundEngine.ensureContext();
+            gameState.status = 'PLAYING';
+            gameState.score = 0;
+            gameState.brainsEaten = 0;
+            gameState.mapLevel = 1;
+            gameState.shakeTime = 0;
+            gameState.shakeIntensity = 8;
+            gameState.collisionGrace = 0.65;
+            gameState.lastFrameTime = performance.now();
+
+            portal = null;
+            portalTriggeredMap = 0;
+            obstacles = [];
+            bombs = [];
+            bombSpawnTimer = 3.2;
+            shockwaves = [];
+            bonusHead = null;
+            particles = [];
+            floatingTexts = [];
+            dialogueState.text = '';
+            dialogueState.timer = 0;
+            dialogueState.popAge = 0;
+            mapBannerState.text = '';
+            mapBannerState.timer = 0;
+
+            resetJoystick();
+            syncScoreHud();
+            resetSnake();
+            buildMapObstacles(1);
+            spawnFood();
+
+            startOverlay.classList.add('hidden');
+            gameOverOverlay.classList.add('hidden');
+        }
+
+        // ==========================================
+        // 5. SIMULATION STEP
+        // ==========================================
+        function updateSimulation(dt) {
+            gameState.time += dt;
+
+            if (gameState.shakeTime > 0) {
+                gameState.shakeTime = Math.max(0, gameState.shakeTime - dt);
+            }
+            if (gameState.collisionGrace > 0) {
+                gameState.collisionGrace = Math.max(0, gameState.collisionGrace - dt);
+            }
+            if (dialogueState.timer > 0) {
+                dialogueState.popAge += dt;
+                dialogueState.timer = Math.max(0, dialogueState.timer - dt);
+                if (dialogueState.timer === 0) {
+                    dialogueState.text = '';
+                    dialogueState.popAge = 0;
+                }
+            }
+            if (mapBannerState.timer > 0) {
+                mapBannerState.timer = Math.max(0, mapBannerState.timer - dt);
+                if (mapBannerState.timer === 0) {
+                    mapBannerState.text = '';
+                }
+            }
+            if (portal) {
+                portal.pulse += dt * 4.2;
+            }
+
+            for (let i = 0; i < ambientMotes.length; i++) {
+                const m = ambientMotes[i];
+                m.x += m.vx * dt;
+                m.y += m.vy * dt;
+                if (m.x < -10) m.x = gameState.width + 10;
+                if (m.x > gameState.width + 10) m.x = -10;
+                if (m.y < -10) m.y = gameState.height + 10;
+                if (m.y > gameState.height + 10) m.y = -10;
+            }
+
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.life -= dt;
+                const progress = 1 - Math.max(0, sw.life / sw.maxLife);
+                sw.radius = 14 + progress * (sw.maxRadius - 14);
+                if (sw.life <= 0) shockwaves.splice(i, 1);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.94;
+                p.vy *= 0.94;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (gameState.status !== 'PLAYING') return;
+
+            updateMovingObstacles();
+
+            // Bombs spawn only in Maps 2 and 3 (Map 1 has zero bombs)
+            if (gameState.mapLevel > 1) {
+                bombSpawnTimer -= dt;
+                if (bombSpawnTimer <= 0) {
+                    spawnBomb();
+                    bombSpawnTimer = gameState.mapLevel === 3 ? 4.0 : 5.2;
+                }
+            }
+
+            for (let i = bombs.length - 1; i >= 0; i--) {
+                const b = bombs[i];
+                b.life -= dt;
+                b.pulse += dt * (b.life < 2.5 ? 16 : 6.5);
+                if (b.life <= 0) {
+                    bombs.splice(i, 1);
+                }
+            }
+
+            // Read steering from bottom-right joystick or Arrow/WASD keys
+            let steerX = 0;
+            let steerY = 0;
+            let hasInput = false;
+
+            if (joystick.active && joystick.hasInput) {
+                steerX = joystick.dx;
+                steerY = joystick.dy;
+                hasInput = true;
+            } else {
+                if (keysPressed['ArrowLeft'] || keysPressed['KeyA']) steerX -= 1;
+                if (keysPressed['ArrowRight'] || keysPressed['KeyD']) steerX += 1;
+                if (keysPressed['ArrowUp'] || keysPressed['KeyW']) steerY -= 1;
+                if (keysPressed['ArrowDown'] || keysPressed['KeyS']) steerY += 1;
+                if (steerX !== 0 || steerY !== 0) {
+                    const len = Math.hypot(steerX, steerY);
+                    steerX /= len;
+                    steerY /= len;
+                    hasInput = true;
+                }
+            }
+
+            const prevAngle = chapaSir.angle;
+            if (hasInput) {
+                const desiredAngle = Math.atan2(steerY, steerX);
+                let delta = desiredAngle - chapaSir.angle;
+                while (delta > Math.PI) delta -= Math.PI * 2;
+                while (delta < -Math.PI) delta += Math.PI * 2;
+                const step = 5.4 * dt;
+                chapaSir.angle += Math.abs(delta) <= step ? delta : Math.sign(delta) * step;
+            }
+            chapaSir.angularVel = (chapaSir.angle - prevAngle) / Math.max(dt, 0.001);
+
+            const speed = chapaSir.speed + Math.min(65, gameState.brainsEaten * 1.4);
+            chapaSir.x += Math.cos(chapaSir.angle) * speed * dt;
+            chapaSir.y += Math.sin(chapaSir.angle) * speed * dt;
+
+            // Classic wall collision
+            const wallMargin = chapaSir.headRadius * 0.78;
+            if (
+                chapaSir.x <= wallMargin ||
+                chapaSir.x >= gameState.width - wallMargin ||
+                chapaSir.y <= wallMargin ||
+                chapaSir.y >= gameState.height - wallMargin
+            ) {
+                triggerGameOver('wall', chapaSir.x, chapaSir.y);
+                return;
+            }
+
+            // Update trail path & body segments
+            chapaSir.path.unshift({ x: chapaSir.x, y: chapaSir.y });
+            const maxPath = Math.ceil(chapaSir.targetLength / 2.2) + 25;
+            if (chapaSir.path.length > maxPath) {
+                chapaSir.path.length = maxPath;
+            }
+
+            const segCount = Math.max(6, Math.floor(chapaSir.targetLength / chapaSir.spacing));
+            const updatedSegs = [];
+            let pIdx = 0;
+            let distSoFar = 0;
+
+            for (let s = 0; s < segCount; s++) {
+                const targetDist = (s + 1) * chapaSir.spacing;
+                while (pIdx < chapaSir.path.length - 1) {
+                    const a = chapaSir.path[pIdx];
+                    const b = chapaSir.path[pIdx + 1];
+                    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+                    if (segLen > 0.001 && distSoFar + segLen >= targetDist) {
+                        const t = (targetDist - distSoFar) / segLen;
+                        updatedSegs.push({
+                            x: a.x + (b.x - a.x) * t,
+                            y: a.y + (b.y - a.y) * t,
+                            radius: chapaSir.baseRadius * (1 - (s / Math.max(1, segCount)) * 0.34)
+                        });
+                        break;
+                    }
+                    distSoFar += segLen;
+                    pIdx++;
+                }
+                if (updatedSegs.length <= s) {
+                    const tail = chapaSir.path[chapaSir.path.length - 1] || { x: chapaSir.x, y: chapaSir.y };
+                    updatedSegs.push({
+                        x: tail.x,
+                        y: tail.y,
+                        radius: chapaSir.baseRadius * (1 - (s / Math.max(1, segCount)) * 0.34)
+                    });
+                }
+            }
+            chapaSir.segments = updatedSegs;
+
+            // Portal entry
+            if (portal && Math.hypot(chapaSir.x - portal.x, chapaSir.y - portal.y) < portal.radius + chapaSir.headRadius * 0.65) {
+                enterNextMap();
+                return;
+            }
+
+            // Bomb explosion ("বুম!") -> Game Over
+            for (let i = 0; i < bombs.length; i++) {
+                const b = bombs[i];
+                if (Math.hypot(chapaSir.x - b.x, chapaSir.y - b.y) < chapaSir.headRadius * 0.85 + b.radius) {
+                    bombs.splice(i, 1);
+                    triggerGameOver('bomb', b.x, b.y);
+                    return;
+                }
+            }
+
+            // Static & moving obstacle collision
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                if (circleHitsRect(chapaSir.x, chapaSir.y, chapaSir.headRadius * 0.82, obs.x, obs.y, obs.w, obs.h)) {
+                    triggerGameOver('obstacle', chapaSir.x, chapaSir.y);
+                    return;
+                }
+            }
+
+            // Classic self-body collision after brief grace period
+            if (gameState.collisionGrace <= 0) {
+                for (let i = 4; i < chapaSir.segments.length; i++) {
+                    const seg = chapaSir.segments[i];
+                    if (Math.hypot(chapaSir.x - seg.x, chapaSir.y - seg.y) < chapaSir.headRadius * 0.72 + seg.radius * 0.78) {
+                        triggerGameOver('body', chapaSir.x, chapaSir.y);
+                        return;
+                    }
+                }
+            }
+
+            // Brain pickup (+20 points)
+            if (brainFood && Math.hypot(chapaSir.x - brainFood.x, chapaSir.y - brainFood.y) < chapaSir.headRadius + brainFood.radius) {
+                gameState.score += BRAIN_POINTS;
+                gameState.brainsEaten += 1;
+                chapaSir.targetLength = Math.min(340, chapaSir.targetLength + 12);
+                syncScoreHud();
+                soundEngine.playEatBrain();
+                addParticles(brainFood.x, brainFood.y, ['#f472b6', '#fbcfe8', '#fde047'], 14);
+                addFloatingText(brainFood.x, brainFood.y - 8, '+২০', '#fbcfe8');
+                unlockPortalIfReady();
+                spawnFood();
+            }
+
+            // Bonus human head pickup (+50 points, no combo multiplier, top-right background dialogue)
+            if (bonusHead) {
+                bonusHead.life -= dt;
+                if (bonusHead.life <= 0) {
+                    bonusHead = null;
+                } else if (Math.hypot(chapaSir.x - bonusHead.x, chapaSir.y - bonusHead.y) < chapaSir.headRadius + bonusHead.radius) {
+                    gameState.score += BONUS_HEAD_POINTS;
+                    chapaSir.targetLength = Math.min(340, chapaSir.targetLength + 18);
+                    syncScoreHud();
+                    addParticles(bonusHead.x, bonusHead.y, ['#fde047', '#fb923c', '#ffffff'], 20);
+                    addFloatingText(bonusHead.x, bonusHead.y - 10, '+৫০', '#fde047');
+                    triggerTopRightDialogue();
+                    unlockPortalIfReady();
+                    bonusHead = null;
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. CANVAS RENDERING (BACKGROUND -> ENTITIES -> JOYSTICK)
+        // ==========================================
+        function drawBackground() {
+            const w = gameState.width;
+            const h = gameState.height;
+
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            if (gameState.mapLevel === 1) {
+                grad.addColorStop(0, '#0a2318');
+                grad.addColorStop(0.5, '#0e2e20');
+                grad.addColorStop(1, '#081b13');
+            } else if (gameState.mapLevel === 2) {
+                grad.addColorStop(0, '#092026');
+                grad.addColorStop(0.5, '#0e2c34');
+                grad.addColorStop(1, '#07171c');
+            } else {
+                grad.addColorStop(0, '#221324');
+                grad.addColorStop(0.5, '#2f1932');
+                grad.addColorStop(1, '#180c1a');
+            }
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            const tile = 48;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+            for (let gx = 0; gx < w; gx += tile) {
+                for (let gy = 0; gy < h; gy += tile) {
+                    if (((Math.floor(gx / tile) + Math.floor(gy / tile)) & 1) === 0) {
+                        ctx.fillRect(gx, gy, tile, tile);
+                    }
+                }
+            }
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = 0; x <= w; x += tile) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+            }
+            for (let y = 0; y <= h; y += tile) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.34)';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(2, 2, w - 4, h - 4);
+
+            for (let i = 0; i < ambientMotes.length; i++) {
+                const m = ambientMotes[i];
+                const alpha = 0.16 + 0.12 * Math.sin(gameState.time * 2 + m.phase);
+                ctx.fillStyle = `rgba(253, 224, 71, ${alpha.toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const cfg = MAP_CONFIG[gameState.mapLevel] || MAP_CONFIG[1];
+            ctx.save();
+            ctx.font = '700 13px "Noto Sans Bengali", "Hind Siliguri", sans-serif';
+            ctx.fillStyle = 'rgba(212, 235, 224, 0.42)';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(cfg.name, 14, h - 12);
+            ctx.restore();
+        }
+
+        // Top-right comic pop-up dialogue in a BACKGROUND layer underneath food and Chapa Sir
+        function drawTopRightBackgroundDialogue() {
+            if (dialogueState.timer <= 0 || !dialogueState.text) return;
+
+            const popT = Math.min(1, dialogueState.popAge / 0.24);
+            const scale = popT < 1 ? 1 + Math.sin(popT * Math.PI) * 0.15 * (1 - popT * 0.4) : 1;
+            const alpha = Math.min(1, dialogueState.timer / 0.5);
+
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.92;
+
+            const fontSize = Math.max(15, Math.min(19, Math.round(gameState.width * 0.021)));
+            ctx.font = `700 ${fontSize}px "Noto Sans Bengali", "Hind Siliguri", sans-serif`;
+            const maxLineW = Math.min(268, Math.max(140, gameState.width * 0.36));
+            const words = dialogueState.text.split(' ');
+            const lines = [];
+            let current = '';
+
+            for (let i = 0; i < words.length; i++) {
+                const test = current ? `${current} ${words[i]}` : words[i];
+                if (ctx.measureText(test).width <= maxLineW || !current) {
+                    current = test;
+                } else {
+                    lines.push(current);
+                    current = words[i];
+                }
+            }
+            if (current) lines.push(current);
+
+            let widest = 0;
+            for (let i = 0; i < lines.length; i++) {
+                widest = Math.max(widest, ctx.measureText(lines[i]).width);
+            }
+
+            const lineH = fontSize + 5;
+            const padX = 14;
+            const padY = 9;
+            const boxW = Math.min(maxLineW + padX * 2, widest + padX * 2);
+            const boxH = lines.length * lineH + padY * 2;
+            const boxX = gameState.width - 18 - boxW;
+            const boxY = 16;
+            const midX = boxX + boxW * 0.5;
+            const midY = boxY + boxH * 0.5;
+
+            ctx.translate(midX, midY);
+            ctx.rotate(dialogueState.tilt);
+            ctx.scale(scale, scale);
+            ctx.translate(-midX, -midY);
+
+            ctx.fillStyle = 'rgba(4, 11, 8, 0.68)';
+            ctx.beginPath();
+            ctx.roundRect(boxX + 4, boxY + 4, boxW, boxH, 12);
+            ctx.fill();
+
+            const panelGrad = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
+            panelGrad.addColorStop(0, '#fef9c3');
+            panelGrad.addColorStop(1, '#fde047');
+            ctx.fillStyle = panelGrad;
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.roundRect(boxX, boxY, boxW, boxH, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(boxX + 10, boxY + 9, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#0f291e';
+            for (let i = 0; i < lines.length; i++) {
+                ctx.fillText(lines[i], boxX + boxW - padX, boxY + padY + i * lineH);
+            }
+
+            ctx.restore();
+        }
+
+        function drawObstacles() {
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                ctx.save();
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                ctx.beginPath();
+                ctx.roundRect(obs.x + 2, obs.y + 4, obs.w, obs.h, 8);
+                ctx.fill();
+
+                if (obs.kind === 'spiked') {
+                    const grad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.w, obs.y + obs.h);
+                    grad.addColorStop(0, '#7f1d1d');
+                    grad.addColorStop(1, '#450a0a');
+                    ctx.fillStyle = grad;
+                    ctx.strokeStyle = '#fca5a5';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 7);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fde047';
+                    const cx = obs.x + obs.w * 0.5;
+                    const cy = obs.y + obs.h * 0.5;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 5, obs.y);
+                    ctx.lineTo(cx, obs.y - 7);
+                    ctx.lineTo(cx + 5, obs.y);
+                    ctx.moveTo(cx - 5, obs.y + obs.h);
+                    ctx.lineTo(cx, obs.y + obs.h + 7);
+                    ctx.lineTo(cx + 5, obs.y + obs.h);
+                    ctx.moveTo(obs.x, cy - 5);
+                    ctx.lineTo(obs.x - 7, cy);
+                    ctx.lineTo(obs.x, cy + 5);
+                    ctx.moveTo(obs.x + obs.w, cy - 5);
+                    ctx.lineTo(obs.x + obs.w + 7, cy);
+                    ctx.lineTo(obs.x + obs.w, cy + 5);
+                    ctx.fill();
+                } else if (obs.kind === 'patrol') {
+                    const grad = ctx.createLinearGradient(obs.x, obs.y, obs.x, obs.y + obs.h);
+                    grad.addColorStop(0, '#c2410c');
+                    grad.addColorStop(1, '#7c2d12');
+                    ctx.fillStyle = grad;
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 9);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, 5.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    const grad = ctx.createLinearGradient(obs.x, obs.y, obs.x, obs.y + obs.h);
+                    grad.addColorStop(0, '#475569');
+                    grad.addColorStop(1, '#1e293b');
+                    ctx.fillStyle = grad;
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        function drawBombs() {
+            for (let i = 0; i < bombs.length; i++) {
+                const b = bombs[i];
+                const scale = b.life < 2.5 ? 1.12 + 0.1 * Math.sin(b.pulse) : 1 + 0.04 * Math.sin(b.pulse);
+                const r = b.radius * scale;
+
+                ctx.save();
+                ctx.translate(b.x, b.y);
+
+                const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r + 9);
+                glow.addColorStop(0, 'rgba(239, 68, 68, 0.35)');
+                glow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#d6d3d1';
+                ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                ctx.moveTo(0, -r * 0.85);
+                ctx.quadraticCurveTo(6, -r - 7, 11, -r - 4);
+                ctx.stroke();
+
+                const sparkAlpha = 0.55 + 0.45 * Math.sin(b.pulse * 2.2);
+                ctx.fillStyle = `rgba(253, 224, 71, ${sparkAlpha.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(11, -r - 4, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                const bodyGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, r);
+                bodyGrad.addColorStop(0, '#4b5563');
+                bodyGrad.addColorStop(0.65, '#1f2937');
+                bodyGrad.addColorStop(1, '#090d16');
+                ctx.fillStyle = bodyGrad;
+                ctx.strokeStyle = b.life < 2.5 ? '#ef4444' : '#9ca3af';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.strokeStyle = '#fca5a5';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-4.5, -4.5);
+                ctx.lineTo(4.5, 4.5);
+                ctx.moveTo(4.5, -4.5);
+                ctx.lineTo(-4.5, 4.5);
+                ctx.stroke();
+
+                const ratio = Math.max(0, b.life / b.maxLife);
+                ctx.strokeStyle = ratio < 0.3 ? '#ef4444' : '#fb923c';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.arc(0, 0, r + 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ratio);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        function drawPortal() {
+            if (!portal) return;
+
+            ctx.save();
+            const r = portal.radius + Math.sin(portal.pulse) * 3.5;
+
+            const glow = ctx.createRadialGradient(portal.x, portal.y, 4, portal.x, portal.y, r * 1.65);
+            glow.addColorStop(0, 'rgba(125, 211, 252, 0.85)');
+            glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.35)');
+            glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(portal.x, portal.y, r * 1.65, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(portal.x, portal.y, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([7, 6]);
+            ctx.beginPath();
+            ctx.arc(portal.x, portal.y, r * 0.72, portal.pulse * 0.5, portal.pulse * 0.5 + Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.font = '700 13px "Noto Sans Bengali", "Hind Siliguri", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillText(portal.label, portal.x, portal.y - r - 8);
+
+            ctx.restore();
+        }
+
+        function drawBrainFood() {
+            if (!brainFood) return;
+            const bobY = brainFood.y + Math.sin(gameState.time * 4 + brainFood.bobPhase) * 3;
+            const r = brainFood.radius;
+
+            ctx.save();
+            ctx.translate(brainFood.x, bobY);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.beginPath();
+            ctx.ellipse(0, r + 4, r * 0.82, 4.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const grad = ctx.createRadialGradient(-3, -4, 2, 0, 0, r);
+            grad.addColorStop(0, '#fbcfe8');
+            grad.addColorStop(0.6, '#f472b6');
+            grad.addColorStop(1, '#be185d');
+
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = '#831843';
+            ctx.lineWidth = 1.8;
+
+            ctx.beginPath();
+            ctx.arc(-r * 0.36, 0, r * 0.66, 0, Math.PI * 2);
+            ctx.arc(r * 0.36, 0, r * 0.66, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = '#9d174d';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 0.55);
+            ctx.lineTo(0, r * 0.55);
+            ctx.moveTo(-r * 0.65, -r * 0.15);
+            ctx.quadraticCurveTo(-r * 0.25, -r * 0.45, -r * 0.1, 0);
+            ctx.moveTo(r * 0.65, r * 0.15);
+            ctx.quadraticCurveTo(r * 0.25, r * 0.45, r * 0.1, 0);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.beginPath();
+            ctx.arc(-r * 0.42, -r * 0.28, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawBonusHead() {
+            if (!bonusHead) return;
+            const bobY = bonusHead.y + Math.cos(gameState.time * 4.5 + bonusHead.bobPhase) * 3.5;
+            const r = bonusHead.radius;
+
+            ctx.save();
+            ctx.translate(bonusHead.x, bobY);
+
+            const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, r + 9);
+            aura.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+            aura.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            const skinGrad = ctx.createRadialGradient(-4, -5, 2, 0, 0, r);
+            skinGrad.addColorStop(0, '#fed7aa');
+            skinGrad.addColorStop(0.7, '#fb923c');
+            skinGrad.addColorStop(1, '#c2410c');
+            ctx.fillStyle = skinGrad;
+            ctx.strokeStyle = '#7c2d12';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#292524';
+            ctx.beginPath();
+            ctx.arc(0, -r * 0.52, r * 0.78, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(-5, -1, 2.5, 0, Math.PI * 2);
+            ctx.arc(5, -1, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#1c1917';
+            ctx.beginPath();
+            ctx.arc(-5, -1, 1.2, 0, Math.PI * 2);
+            ctx.arc(5, -1, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#7c2d12';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(0, 3, 5, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+
+            const ratio = Math.max(0, bonusHead.life / bonusHead.maxLife);
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(0, 0, r + 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ratio);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // Woven/stitched Hujur cap with top finial/button
+        function drawHujurCap(angularVel) {
+            ctx.save();
+            const tilt = Math.max(-0.34, Math.min(0.34, angularVel * 0.075));
+            ctx.rotate(tilt - Math.PI * 0.5);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.beginPath();
+            ctx.ellipse(0, -1.2, 12.2, 4.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const capGrad = ctx.createLinearGradient(-11.5, -16.5, 11.5, -2.5);
+            capGrad.addColorStop(0, '#fcfaf0');
+            capGrad.addColorStop(0.45, '#f2ecd5');
+            capGrad.addColorStop(0.85, '#e2d7b5');
+            capGrad.addColorStop(1, '#cbbd95');
+
+            ctx.fillStyle = capGrad;
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 2.1;
+            ctx.beginPath();
+            ctx.moveTo(-11, -3);
+            ctx.bezierCurveTo(-11.8, -12.4, -6.2, -16.2, 0, -16.2);
+            ctx.bezierCurveTo(6.2, -16.2, 11.8, -12.4, 11, -3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.clip();
+            ctx.strokeStyle = 'rgba(120, 102, 68, 0.16)';
+            ctx.lineWidth = 0.85;
+            for (let gx = -12; gx <= 12; gx += 3.2) {
+                ctx.beginPath();
+                ctx.moveTo(gx, -17);
+                ctx.lineTo(gx + 1.5, -2);
+                ctx.stroke();
+            }
+            for (let gy = -15; gy <= -3; gy += 3) {
+                ctx.beginPath();
+                ctx.moveTo(-12, gy);
+                ctx.quadraticCurveTo(0, gy - 1.4, 12, gy);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            ctx.strokeStyle = 'rgba(21, 128, 61, 0.52)';
+            ctx.lineWidth = 1.15;
+            ctx.beginPath();
+            ctx.moveTo(-5.8, -4.2);
+            ctx.quadraticCurveTo(-5.1, -11.2, 0, -14.2);
+            ctx.moveTo(5.8, -4.2);
+            ctx.quadraticCurveTo(5.1, -11.2, 0, -14.2);
+            ctx.moveTo(0, -4.2);
+            ctx.lineTo(0, -15.4);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#15803d';
+            ctx.lineWidth = 2.1;
+            ctx.beginPath();
+            ctx.moveTo(-10.5, -4.4);
+            ctx.quadraticCurveTo(0, -5.3, 10.5, -4.4);
+            ctx.stroke();
+
+            // Top finial/button
+            ctx.fillStyle = '#15803d';
+            ctx.strokeStyle = '#fcfaf0';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(0, -16.4, 2.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.beginPath();
+            ctx.ellipse(-3.6, -11.2, 3.4, 1.6, -0.32, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawChapaSir() {
+            // White Jubba body segments
+            for (let i = chapaSir.segments.length - 1; i >= 0; i--) {
+                const seg = chapaSir.segments[i];
+                const r = seg.radius;
+
+                ctx.save();
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+                ctx.beginPath();
+                ctx.arc(seg.x + 2, seg.y + 4, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                const jubbaGrad = ctx.createRadialGradient(seg.x - r * 0.3, seg.y - r * 0.3, r * 0.15, seg.x, seg.y, r);
+                jubbaGrad.addColorStop(0, '#ffffff');
+                jubbaGrad.addColorStop(0.75, '#f1f5f9');
+                jubbaGrad.addColorStop(1, '#cbd5e1');
+
+                ctx.fillStyle = jubbaGrad;
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                if (i % 3 === 0 && r > 8) {
+                    ctx.fillStyle = 'rgba(21, 128, 61, 0.22)';
+                    ctx.beginPath();
+                    ctx.arc(seg.x, seg.y, r * 0.35, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            // Head with black beard, one open eye, one closed winking eye & Hujur cap
+            ctx.save();
+            ctx.translate(chapaSir.x, chapaSir.y);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.beginPath();
+            ctx.arc(2.5, 5, chapaSir.headRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.rotate(chapaSir.angle);
+
+            const faceGrad = ctx.createRadialGradient(-4, -5, 3, 0, 0, chapaSir.headRadius);
+            faceGrad.addColorStop(0, '#fde68a');
+            faceGrad.addColorStop(0.7, '#f59e0b');
+            faceGrad.addColorStop(1, '#b45309');
+
+            ctx.fillStyle = faceGrad;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, chapaSir.headRadius * 1.05, chapaSir.headRadius * 0.95, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Black beard along face/jaw
+            const beardGrad = ctx.createRadialGradient(5, 1, 2, 7, 1, chapaSir.headRadius * 0.72);
+            beardGrad.addColorStop(0, '#27272a');
+            beardGrad.addColorStop(0.65, '#111113');
+            beardGrad.addColorStop(1, '#050506');
+
+            ctx.fillStyle = beardGrad;
+            ctx.strokeStyle = '#09090b';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(1.5, -10.5);
+            ctx.quadraticCurveTo(13.5, -9.5, 16.5, 0);
+            ctx.quadraticCurveTo(13.5, 9.5, 1.5, 10.5);
+            ctx.quadraticCurveTo(6.5, 5.5, 7.2, 0);
+            ctx.quadraticCurveTo(6.5, -5.5, 1.5, -10.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.lineWidth = 0.95;
+            ctx.beginPath();
+            ctx.moveTo(6.5, -5.5);
+            ctx.lineTo(12.8, -3.5);
+            ctx.moveTo(7.2, 0);
+            ctx.lineTo(14.5, 0);
+            ctx.moveTo(6.5, 5.5);
+            ctx.lineTo(12.8, 3.5);
+            ctx.stroke();
+
+            // Open eye
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(5.5, -6.2, 4.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(6.8, -6.2, 2.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(6.1, -7.1, 0.95, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Closed winking eye
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(5.5, 6.2, 3.7, -0.55, 0.65);
+            ctx.stroke();
+
+            // Subtle smile
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            ctx.arc(8.2, 0, 3.2, -0.65, 0.65);
+            ctx.stroke();
+
+            drawHujurCap(chapaSir.angularVel);
+
+            ctx.restore();
+            ctx.restore();
+        }
+
+        function drawEffects() {
+            for (let i = 0; i < shockwaves.length; i++) {
+                const sw = shockwaves[i];
+                const alpha = Math.max(0, sw.life / sw.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = i % 2 === 0 ? '#fde047' : '#f97316';
+                ctx.lineWidth = 4 * alpha + 1.5;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                const alpha = Math.max(0, p.life / p.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * (0.45 + 0.55 * alpha), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            for (let i = 0; i < floatingTexts.length; i++) {
+                const ft = floatingTexts[i];
+                const alpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.font = '800 20px "Noto Sans Bengali", "Hind Siliguri", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.strokeStyle = 'rgba(7, 22, 16, 0.9)';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            if (mapBannerState.timer > 0 && mapBannerState.text) {
+                const alpha = Math.min(1, mapBannerState.timer / 0.4);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.font = '800 30px "Noto Sans Bengali", "Hind Siliguri", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = 'rgba(7, 22, 16, 0.86)';
+                ctx.fillText(mapBannerState.text, gameState.width * 0.5, gameState.height * 0.24 + 2);
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(mapBannerState.text, gameState.width * 0.5, gameState.height * 0.24);
+                ctx.restore();
+            }
+        }
+
+        function drawJoystick() {
+            if (gameState.status !== 'PLAYING') return;
+
+            ctx.save();
+            const cx = joystick.centerX;
+            const cy = joystick.centerY;
+            const br = joystick.baseRadius;
+
+            ctx.fillStyle = 'rgba(7, 22, 16, 0.92)';
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, br, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.22)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, br * 0.55, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const knobGrad = ctx.createRadialGradient(
+                joystick.knobX - 4,
+                joystick.knobY - 4,
+                2,
+                joystick.knobX,
+                joystick.knobY,
+                joystick.knobRadius
+            );
+            knobGrad.addColorStop(0, '#fef08a');
+            knobGrad.addColorStop(1, '#eab308');
+
+            ctx.fillStyle = knobGrad;
+            ctx.strokeStyle = '#0b1b14';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(joystick.knobX, joystick.knobY, joystick.knobRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function renderScene() {
+            ctx.save();
+
+            if (gameState.shakeTime > 0) {
+                const mag = (gameState.shakeTime / 0.5) * gameState.shakeIntensity;
+                ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
+            }
+
+            // 1. Arena background
+            drawBackground();
+
+            // 2. Top-right comic dialogue in background layer below food and Chapa Sir
+            drawTopRightBackgroundDialogue();
+
+            // 3. Gameplay entities & blast effects
+            drawObstacles();
+            drawBombs();
+            drawPortal();
+            drawBrainFood();
+            drawBonusHead();
+            drawChapaSir();
+            drawEffects();
+
+            // 4. Persistent bottom-right virtual joystick
+            drawJoystick();
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 7. ANIMATION LOOP, INPUT & OPTIONAL PYTHON MODAL
+        // ==========================================
+        function gameLoop(timestamp) {
+            const now = typeof timestamp === 'number' ? timestamp : performance.now();
+            if (!gameState.lastFrameTime) {
+                gameState.lastFrameTime = now;
+            }
+            const rawDt = (now - gameState.lastFrameTime) / 1000;
+            gameState.lastFrameTime = now;
+            const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+            updateSimulation(dt);
+            renderScene();
+
+            gameState.rafId = requestAnimationFrame(gameLoop);
+        }
+
+        function updateJoystickFromPointer(clientX, clientY) {
+            const vx = clientX - joystick.centerX;
+            const vy = clientY - joystick.centerY;
+            const dist = Math.hypot(vx, vy);
+
+            if (dist < 4) {
+                joystick.knobX = joystick.centerX;
+                joystick.knobY = joystick.centerY;
+                joystick.dx = 0;
+                joystick.dy = 0;
+                joystick.hasInput = false;
+                return;
+            }
+
+            const pull = Math.min(dist, joystick.maxPull);
+            const nx = vx / dist;
+            const ny = vy / dist;
+            joystick.knobX = joystick.centerX + nx * pull;
+            joystick.knobY = joystick.centerY + ny * pull;
+            joystick.dx = nx;
+            joystick.dy = ny;
+            joystick.hasInput = true;
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState.status !== 'PLAYING') return;
+            soundEngine.ensureContext();
+            const hitRadius = joystick.baseRadius + 24;
+            if (Math.hypot(e.clientX - joystick.centerX, e.clientY - joystick.centerY) <= hitRadius) {
+                joystick.active = true;
+                joystick.pointerId = e.pointerId;
+                try {
+                    canvas.setPointerCapture(e.pointerId);
+                } catch (_) {
+                    // Safe fallback when pointer capture is unavailable
+                }
+                updateJoystickFromPointer(e.clientX, e.clientY);
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!joystick.active || e.pointerId !== joystick.pointerId) return;
+            updateJoystickFromPointer(e.clientX, e.clientY);
+        });
+
+        function handlePointerUp(e) {
+            if (!joystick.active) return;
+            if (e && e.pointerId !== undefined && e.pointerId !== joystick.pointerId) return;
+            resetJoystick();
+        }
+
+        canvas.addEventListener('pointerup', handlePointerUp);
+        canvas.addEventListener('pointercancel', handlePointerUp);
+
+        window.addEventListener('keydown', (e) => {
+            keysPressed[e.code] = true;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'Enter' && gameState.status !== 'PLAYING') {
+                startGame();
+            }
+        }, { passive: false });
+
+        window.addEventListener('keyup', (e) => {
+            keysPressed[e.code] = false;
+        });
+
+        window.addEventListener('blur', () => {
+            for (const k in keysPressed) {
+                keysPressed[k] = false;
+            }
+            resetJoystick();
+        });
+
+        muteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            soundEngine.muted = !soundEngine.muted;
+            updateMuteButton();
+            if (!soundEngine.muted) {
+                soundEngine.ensureContext();
+            }
+        });
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        window.addEventListener('resize', resizeCanvas);
+
+        // Clean initial setup with live rendered scene behind the Start overlay
+        updateMuteButton();
+        resizeCanvas();
+        initAmbientMotes();
+        resetSnake();
+        buildMapObstacles(1);
+        spawnFood();
+        gameState.lastFrameTime = performance.now();
+        gameState.rafId = requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
+```
